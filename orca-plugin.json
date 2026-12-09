@@ -1,22 +1,36 @@
 {
   "manifestVersion": 2,
-  "execution": "sandboxed-ui",
+  "execution": "trusted-worker",
+  "pluginApi": 1,
   "id": "claude-us-quota",
   "name": "Claude US Quota",
-  "version": "0.1.0",
-  "description": "Displays Claude Max US quota counters fetched from a remote JSON snapshot endpoint.",
+  "version": "0.2.0",
+  "description": "Displays Claude Max US quota counters fetched via the plugin worker from a remote JSON snapshot endpoint.",
   "repository": "https://github.com/Dr3ladwyn/claude-us-quota",
   "engines": {
     "orca": ">=1.4.291"
   },
+  "main": "src/worker.ts",
+  "capabilities": [
+    { "kind": "settings:own" }
+  ],
   "contributes": {
     "panels": [
       {
         "id": "claude-us-quota",
         "title": "Claude US Quota",
         "icon": "activity",
-        "entry": "panel.html",
-        "whenHidden": "keep"
+        "entry": "src/panel.tsx",
+        "ui": "components"
+      }
+    ],
+    "settings": [
+      {
+        "key": "quotaUrl",
+        "title": "Quota JSON URL",
+        "description": "HTTP(S) URL returning the Claude Max US quota snapshot JSON",
+        "type": "string",
+        "default": ""
       }
     ]
   }

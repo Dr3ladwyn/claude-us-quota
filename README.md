@@ -1,13 +1,11 @@
 # Claude US Quota (Orca Desktop Plugin)
 
-Sidebar panel plugin for Orca Desktop (`orca-plugin.json`, manifest v2) that displays Claude Max US quota counters from a remote JSON snapshot endpoint, polling every 60 seconds without sending requests to Anthropic from the client PC.
+Worker-backed sidebar panel plugin for Orca Desktop (`orca-plugin.json`, manifest v2) that fetches Claude Max US quota counters in the Node worker (bypassing iframe CSP) and refreshes every 60 seconds.
 
 ## Install in Orca Desktop
 
-Install via Git URL in Orca Desktop Plugins:
-
-```
-https://github.com/Dr3ladwyn/claude-us-quota.git
-```
-
-Then open the **Claude US Quota** panel in the right sidebar and paste your server's quota snapshot URL.
+1. Install via Git URL in Orca Desktop → Plugins:
+   `https://github.com/Dr3ladwyn/claude-us-quota.git`
+2. Approve the `settings:own` capability when prompted.
+3. Open **Settings → Plugins → Claude US Quota** and set **Quota JSON URL**.
+4. Open **Claude US Quota** in the right sidebar.
