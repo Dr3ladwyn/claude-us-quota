@@ -8,11 +8,15 @@ function formatReset(iso?: string): string {
   if (!iso) return ''
   const ms = Date.parse(iso) - Date.now()
   if (!Number.isFinite(ms)) return ''
-  const mins = Math.max(0, Math.ceil(ms / 60_000))
+  if (ms <= 0) return 'resetting'
+  const mins = Math.ceil(ms / 60_000)
   if (mins < 60) return `resets in ${mins}m`
   const h = Math.floor(mins / 60)
   const m = mins % 60
-  return m > 0 ? `resets in ${h}h ${m}m` : `resets in ${h}h`
+  if (h < 24) return m > 0 ? `resets in ${h}h ${m}m` : `resets in ${h}h`
+  const d = Math.floor(h / 24)
+  const rh = h % 24
+  return rh > 0 ? `resets in ${d}d ${rh}h` : `resets in ${d}d`
 }
 
 function toneFor(pct: number): 'neutral' | 'accent' | 'warning' | 'danger' | 'success' {
@@ -41,6 +45,7 @@ export function setup(ctx: PanelContext): void {
 export default function Panel() {
   const current = read(state)
   const busy = read(loading)
+  const hasSession = current.windows.some((w) => w.label === 'Current session')
 
   return (
     <Stack gap="md">
@@ -57,6 +62,18 @@ export default function Panel() {
 
       {current.status === 'error' && (
         <Text size="xs">Error: {current.error ?? 'Unknown error'}</Text>
+      )}
+
+      {current.status === 'ok' && !hasSession && current.windows.length > 0 && (
+        <Stack gap="xs">
+          <Row justify="between">
+            <Text>Current session</Text>
+            <Badge tone="success">0%</Badge>
+          </Row>
+          <Text muted size="xs">
+            idle (starts on next request)
+          </Text>
+        </Stack>
       )}
 
       {current.windows.map((w) => {

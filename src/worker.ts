@@ -13,20 +13,74 @@ async function readQuotaUrl(orca: OrcaWorkerApi): Promise<string> {
   return ''
 }
 
-function formatResetShort(iso?: string): string {
+export function formatResetShort(iso?: string, nowMs = Date.now()): string {
   if (!iso) return ''
-  const ms = Date.parse(iso) - Date.now()
+  const ms = Date.parse(iso) - nowMs
   if (!Number.isFinite(ms)) return ''
-  const mins = Math.max(0, Math.ceil(ms / 60_000))
+  if (ms <= 0) return '↻now'
+  const mins = Math.ceil(ms / 60_000)
   if (mins < 60) return `↻${mins}m`
   const h = Math.floor(mins / 60)
   const m = mins % 60
-  return m > 0 ? `↻${h}h${m}m` : `↻${h}h`
+  if (h < 24) return m > 0 ? `↻${h}h${m}m` : `↻${h}h`
+  const d = Math.floor(h / 24)
+  const rh = h % 24
+  return rh > 0 ? `↻${d}d${rh}h` : `↻${d}d`
 }
 
 function formatPct(value: number): string {
   const pct = Math.max(0, Math.min(100, Number(value) || 0))
   return `${pct < 10 && pct % 1 !== 0 ? pct.toFixed(1) : Math.round(pct)}%`
+}
+
+export function buildStatusPatch(
+  state: QuotaState,
+  nowMs = Date.now(),
+): { text: string; tone: string; tooltip: string } {
+  if (state.status === 'unconfigured') {
+    return {
+      text: 'Claude US: set URL',
+      tone: 'neutral',
+      tooltip: 'Set Quota JSON URL in Settings → Plugins → Claude US Quota',
+    }
+  }
+  if (state.status === 'error') {
+    return {
+      text: 'Claude US: err',
+      tone: 'warning',
+      tooltip: `Claude US Quota error: ${state.error ?? 'Unknown'}`.slice(0, 256),
+    }
+  }
+
+  const session = state.windows.find((w) => w.label === 'Current session')
+  const week = state.windows.find((w) => w.label === 'Current week')
+  const parts: string[] = []
+  if (session) {
+    const reset = formatResetShort(session.resets_at, nowMs)
+    parts.push(`5h ${formatPct(session.used_percent)}${reset ? ` ${reset}` : ''}`)
+  } else if (state.windows.length > 0) {
+    parts.push('5h 0%')
+  }
+  if (week) {
+    const reset = formatResetShort(week.resets_at, nowMs)
+    parts.push(`7d ${formatPct(week.used_percent)}${reset ? ` ${reset}` : ''}`)
+  }
+
+  const text = (parts.length ? `Claude US ${parts.join(' · ')}` : 'Claude US ?').slice(0, 64)
+  const maxPct = Math.max(session?.used_percent ?? 0, week?.used_percent ?? 0)
+  const tone = maxPct >= 100 ? 'danger' : maxPct >= 80 ? 'warning' : 'success'
+
+  const tooltipParts: string[] = []
+  if (!session && state.windows.length > 0) {
+    tooltipParts.push('Current session: 0% (idle)')
+  }
+  for (const w of state.windows) {
+    const reset = formatResetShort(w.resets_at, nowMs)
+    tooltipParts.push(`${w.label}: ${formatPct(w.used_percent)}${reset ? ` (${reset})` : ''}`)
+  }
+  const tooltip = tooltipParts.join(' · ').slice(0, 256)
+
+  return { text, tone, tooltip }
 }
 
 async function updateStatusBar(orca: OrcaWorkerApi, state: QuotaState): Promise<void> {
@@ -35,42 +89,7 @@ async function updateStatusBar(orca: OrcaWorkerApi, state: QuotaState): Promise<
   }).host
   if (!host?.call) return
 
-  let patch: { text: string; tone: string; tooltip: string }
-  if (state.status === 'unconfigured') {
-    patch = {
-      text: 'Claude US: set URL',
-      tone: 'neutral',
-      tooltip: 'Set Quota JSON URL in Settings → Plugins → Claude US Quota',
-    }
-  } else if (state.status === 'error') {
-    patch = {
-      text: 'Claude US: err',
-      tone: 'warning',
-      tooltip: `Claude US Quota error: ${state.error ?? 'Unknown'}`.slice(0, 256),
-    }
-  } else {
-    const session = state.windows.find((w) => w.label === 'Current session')
-    const week = state.windows.find((w) => w.label === 'Current week')
-    const parts: string[] = []
-    if (session) {
-      const reset = formatResetShort(session.resets_at)
-      parts.push(`5h ${formatPct(session.used_percent)}${reset ? ` ${reset}` : ''}`)
-    } else if (state.windows.length > 0) {
-      parts.push('5h 0%')
-    }
-    if (week) {
-      parts.push(`7d ${formatPct(week.used_percent)}`)
-    }
-    const text = (parts.length ? `Claude US ${parts.join(' · ')}` : 'Claude US ?').slice(0, 64)
-    const maxPct = Math.max(session?.used_percent ?? 0, week?.used_percent ?? 0)
-    const tone = maxPct >= 100 ? 'danger' : maxPct >= 80 ? 'warning' : 'success'
-    const tooltip = state.windows
-      .map((w) => `${w.label}: ${formatPct(w.used_percent)}${w.resets_at ? ` (${formatResetShort(w.resets_at)})` : ''}`)
-      .join(' · ')
-      .slice(0, 256)
-    patch = { text, tone, tooltip }
-  }
-
+  const patch = buildStatusPatch(state)
   try {
     await host.call('statusBar.update', { id: STATUS_ITEM_ID, ...patch })
   } catch (err) {

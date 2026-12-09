@@ -4,7 +4,7 @@
   "pluginApi": 1,
   "id": "claude-us-quota",
   "name": "Claude US Quota",
-  "version": "0.3.2",
+  "version": "0.3.3",
   "description": "Displays Claude Max US quota in the Orca status bar and sidebar panel from a remote JSON snapshot endpoint.",
   "repository": "https://github.com/Dr3ladwyn/claude-us-quota",
   "engines": {
