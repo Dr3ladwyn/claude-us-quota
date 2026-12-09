@@ -30,50 +30,50 @@ function formatPct(value: number): string {
 }
 
 async function updateStatusBar(orca: OrcaWorkerApi, state: QuotaState): Promise<void> {
-  const sb = (orca as unknown as {
-    statusBar?: {
-      update: (id: string, patch: { text?: string; tone?: string; tooltip?: string }) => Promise<unknown>
-    }
-  }).statusBar
-  if (!sb?.update) return
+  const host = (orca as unknown as {
+    host?: { call: (method: string, params: Record<string, unknown>) => Promise<unknown> }
+  }).host
+  if (!host?.call) return
 
+  let patch: { text: string; tone: string; tooltip: string }
   if (state.status === 'unconfigured') {
-    await sb.update(STATUS_ITEM_ID, {
+    patch = {
       text: 'Claude US: set URL',
       tone: 'neutral',
       tooltip: 'Set Quota JSON URL in Settings → Plugins → Claude US Quota',
-    }).catch(() => {})
-    return
-  }
-
-  if (state.status === 'error') {
-    await sb.update(STATUS_ITEM_ID, {
+    }
+  } else if (state.status === 'error') {
+    patch = {
       text: 'Claude US: err',
       tone: 'warning',
       tooltip: `Claude US Quota error: ${state.error ?? 'Unknown'}`.slice(0, 256),
-    }).catch(() => {})
-    return
+    }
+  } else {
+    const session = state.windows.find((w) => w.label === 'Current session')
+    const week = state.windows.find((w) => w.label === 'Current week')
+    const parts: string[] = []
+    if (session) {
+      const reset = formatResetShort(session.resets_at)
+      parts.push(`5h ${formatPct(session.used_percent)}${reset ? ` ${reset}` : ''}`)
+    }
+    if (week) {
+      parts.push(`7d ${formatPct(week.used_percent)}`)
+    }
+    const text = (parts.length ? `Claude US ${parts.join(' · ')}` : 'Claude US ?').slice(0, 64)
+    const maxPct = Math.max(session?.used_percent ?? 0, week?.used_percent ?? 0)
+    const tone = maxPct >= 100 ? 'danger' : maxPct >= 80 ? 'warning' : 'success'
+    const tooltip = state.windows
+      .map((w) => `${w.label}: ${formatPct(w.used_percent)}${w.resets_at ? ` (${formatResetShort(w.resets_at)})` : ''}`)
+      .join(' · ')
+      .slice(0, 256)
+    patch = { text, tone, tooltip }
   }
 
-  const session = state.windows.find((w) => w.label === 'Current session')
-  const week = state.windows.find((w) => w.label === 'Current week')
-  const parts: string[] = []
-  if (session) {
-    const reset = formatResetShort(session.resets_at)
-    parts.push(`5h ${formatPct(session.used_percent)}${reset ? ` ${reset}` : ''}`)
+  try {
+    await host.call('statusBar.update', { id: STATUS_ITEM_ID, ...patch })
+  } catch (err) {
+    orca.log?.(`statusBar.update failed: ${err instanceof Error ? err.message : String(err)}`)
   }
-  if (week) {
-    parts.push(`7d ${formatPct(week.used_percent)}`)
-  }
-  const text = (parts.length ? `Claude US ${parts.join(' · ')}` : 'Claude US ?').slice(0, 64)
-  const maxPct = Math.max(session?.used_percent ?? 0, week?.used_percent ?? 0)
-  const tone = maxPct >= 100 ? 'danger' : maxPct >= 80 ? 'warning' : 'success'
-  const tooltip = state.windows
-    .map((w) => `${w.label}: ${formatPct(w.used_percent)}${w.resets_at ? ` (${formatResetShort(w.resets_at)})` : ''}`)
-    .join(' · ')
-    .slice(0, 256)
-
-  await sb.update(STATUS_ITEM_ID, { text, tone, tooltip }).catch(() => {})
 }
 
 async function fetchQuota(orca: OrcaWorkerApi): Promise<QuotaState> {
@@ -112,6 +112,11 @@ export default function activate(orca: OrcaWorkerApi): void {
   })
 
   orca.panels.handle('quota.refresh', async () => refresh())
+
+  const settings = orca.settings as unknown as { onDidChange?: (cb: () => void) => void }
+  settings.onDidChange?.(() => {
+    void refresh()
+  })
 
   void refresh()
   setInterval(() => {
