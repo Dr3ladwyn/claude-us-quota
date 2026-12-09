@@ -55,6 +55,8 @@ async function updateStatusBar(orca: OrcaWorkerApi, state: QuotaState): Promise<
     if (session) {
       const reset = formatResetShort(session.resets_at)
       parts.push(`5h ${formatPct(session.used_percent)}${reset ? ` ${reset}` : ''}`)
+    } else if (state.windows.length > 0) {
+      parts.push('5h 0%')
     }
     if (week) {
       parts.push(`7d ${formatPct(week.used_percent)}`)
