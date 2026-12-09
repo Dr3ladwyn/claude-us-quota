@@ -33,6 +33,10 @@ function formatPct(value: number): string {
   return `${pct < 10 && pct % 1 !== 0 ? pct.toFixed(1) : Math.round(pct)}%`
 }
 
+function remainingPct(usedPercent: number): number {
+  return Math.max(0, Math.min(100, 100 - (Number(usedPercent) || 0)))
+}
+
 export function buildStatusPatch(
   state: QuotaState,
   nowMs = Date.now(),
@@ -54,29 +58,31 @@ export function buildStatusPatch(
 
   const session = state.windows.find((w) => w.label === 'Current session')
   const week = state.windows.find((w) => w.label === 'Current week')
+  const sessionRem = session ? remainingPct(session.used_percent) : 100
+  const weekRem = week ? remainingPct(week.used_percent) : 100
   const parts: string[] = []
   if (session) {
     const reset = formatResetShort(session.resets_at, nowMs)
-    parts.push(`5h ${formatPct(session.used_percent)}${reset ? ` ${reset}` : ''}`)
+    parts.push(`5h ${formatPct(sessionRem)}${reset ? ` ${reset}` : ''}`)
   } else if (state.windows.length > 0) {
-    parts.push('5h 0%')
+    parts.push('5h 100%')
   }
   if (week) {
     const reset = formatResetShort(week.resets_at, nowMs)
-    parts.push(`7d ${formatPct(week.used_percent)}${reset ? ` ${reset}` : ''}`)
+    parts.push(`7d ${formatPct(weekRem)}${reset ? ` ${reset}` : ''}`)
   }
 
   const text = (parts.length ? `Claude US ${parts.join(' · ')}` : 'Claude US ?').slice(0, 64)
-  const maxPct = Math.max(session?.used_percent ?? 0, week?.used_percent ?? 0)
-  const tone = maxPct >= 100 ? 'danger' : maxPct >= 80 ? 'warning' : 'success'
+  const minRem = Math.min(sessionRem, weekRem)
+  const tone = minRem <= 0 ? 'danger' : minRem <= 20 ? 'warning' : 'success'
 
   const tooltipParts: string[] = []
   if (!session && state.windows.length > 0) {
-    tooltipParts.push('Current session: 0% (idle)')
+    tooltipParts.push('Current session: 100% left (idle)')
   }
   for (const w of state.windows) {
     const reset = formatResetShort(w.resets_at, nowMs)
-    tooltipParts.push(`${w.label}: ${formatPct(w.used_percent)}${reset ? ` (${reset})` : ''}`)
+    tooltipParts.push(`${w.label}: ${formatPct(remainingPct(w.used_percent))} left${reset ? ` (${reset})` : ''}`)
   }
   const tooltip = tooltipParts.join(' · ').slice(0, 256)
 

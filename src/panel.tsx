@@ -19,9 +19,9 @@ function formatReset(iso?: string): string {
   return rh > 0 ? `resets in ${d}d ${rh}h` : `resets in ${d}d`
 }
 
-function toneFor(pct: number): 'neutral' | 'accent' | 'warning' | 'danger' | 'success' {
-  if (pct >= 100) return 'danger'
-  if (pct >= 80) return 'warning'
+function toneFor(rem: number): 'neutral' | 'accent' | 'warning' | 'danger' | 'success' {
+  if (rem <= 0) return 'danger'
+  if (rem <= 20) return 'warning'
   return 'success'
 }
 
@@ -68,7 +68,7 @@ export default function Panel() {
         <Stack gap="xs">
           <Row justify="between">
             <Text>Current session</Text>
-            <Badge tone="success">0%</Badge>
+            <Badge tone="success">100% left</Badge>
           </Row>
           <Text muted size="xs">
             idle (starts on next request)
@@ -77,14 +77,14 @@ export default function Panel() {
       )}
 
       {current.windows.map((w) => {
-        const pct = Math.max(0, Math.min(100, Number(w.used_percent) || 0))
-        const pctText = `${pct < 10 && pct % 1 !== 0 ? pct.toFixed(1) : Math.round(pct)}%`
+        const rem = Math.max(0, Math.min(100, 100 - (Number(w.used_percent) || 0)))
+        const pctText = `${rem < 10 && rem % 1 !== 0 ? rem.toFixed(1) : Math.round(rem)}%`
         const reset = formatReset(w.resets_at)
         return (
           <Stack gap="xs">
             <Row justify="between">
               <Text>{w.label}</Text>
-              <Badge tone={toneFor(pct)}>{pctText}</Badge>
+              <Badge tone={toneFor(rem)}>{pctText} left</Badge>
             </Row>
             {reset ? (
               <Text muted size="xs">
