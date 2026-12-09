@@ -1,0 +1,23 @@
+{
+  "manifestVersion": 2,
+  "execution": "sandboxed-ui",
+  "id": "claude-us-quota",
+  "name": "Claude US Quota",
+  "version": "0.1.0",
+  "description": "Displays Claude Max US quota counters fetched from a remote JSON snapshot endpoint.",
+  "repository": "https://github.com/Dr3ladwyn/claude-us-quota",
+  "engines": {
+    "orca": ">=1.4.291"
+  },
+  "contributes": {
+    "panels": [
+      {
+        "id": "claude-us-quota",
+        "title": "Claude US Quota",
+        "icon": "activity",
+        "entry": "panel.html",
+        "whenHidden": "keep"
+      }
+    ]
+  }
+}
