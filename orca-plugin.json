@@ -4,8 +4,8 @@
   "pluginApi": 1,
   "id": "claude-us-quota",
   "name": "Claude US Quota",
-  "version": "0.2.0",
-  "description": "Displays Claude Max US quota counters fetched via the plugin worker from a remote JSON snapshot endpoint.",
+  "version": "0.3.0",
+  "description": "Displays Claude Max US quota in the Orca status bar and sidebar panel from a remote JSON snapshot endpoint.",
   "repository": "https://github.com/Dr3ladwyn/claude-us-quota",
   "engines": {
     "orca": ">=1.4.291"
@@ -15,6 +15,15 @@
     { "kind": "settings:own" }
   ],
   "contributes": {
+    "statusBarItems": [
+      {
+        "id": "claude-us-quota",
+        "text": "Claude US …",
+        "icon": "activity",
+        "tone": "neutral",
+        "tooltip": "Claude Max US quota"
+      }
+    ],
     "panels": [
       {
         "id": "claude-us-quota",
